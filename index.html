@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resume ↔ Job Matcher</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#14213d;--paper:#f7f8fa;--card:#fff;--line:#dde2ea;--teal:#0b7f86;--ok:#1d8a4f;--warn:#c2410c;--muted:#5b6678}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,sans-serif}
+header{background:var(--ink);color:#fff;padding:28px 6vw}
+h1{font:600 clamp(26px,4vw,38px)/1.15 Fraunces,Georgia,serif;margin:0 0 6px}
+header p{margin:0;color:#b9c4d8;max-width:60ch}
+main{max-width:1100px;margin:0 auto;padding:28px 5vw 60px;display:grid;gap:22px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+@media(max-width:800px){.grid{grid-template-columns:1fr}}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+h2{font-size:18px;margin:0 0 12px}
+textarea,input[type=number],input[type=text]{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+textarea{min-height:200px;resize:vertical}
+button{font:inherit;font-weight:600;background:var(--teal);color:#fff;border:0;border-radius:6px;padding:10px 18px;cursor:pointer}
+button.ghost{background:none;color:var(--teal);border:1px solid var(--teal)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #7cc7cb;outline-offset:2px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.hint{color:var(--muted);font-size:14px;margin:0 0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{display:inline-flex;gap:6px;align-items:center;background:#e6f4f5;color:#0a5f64;border-radius:99px;padding:3px 6px 3px 12px;font-size:14px}
+.chip button{background:none;color:inherit;padding:0 6px;font-size:16px;line-height:1}
+.chip.ok{background:#e3f4ea;color:#14633a}.chip.bad{background:#fdebe1;color:#9a3412}.chip.extra{background:#eef0f4;color:var(--muted)}
+.err{color:var(--warn);margin-top:8px;min-height:1.2em}
+.score{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.ring{width:130px;height:130px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ring span{background:var(--card);width:98px;height:98px;border-radius:50%;display:grid;place-items:center;font:600 32px Fraunces,serif}
+.bar{height:8px;background:#e8ecf2;border-radius:4px;overflow:hidden;margin:4px 0 2px}
+.bar i{display:block;height:100%;background:var(--teal)}
+.bd{margin:12px 0}.bd small{color:var(--muted)}
+.bd b{display:flex;justify-content:space-between;font-size:15px}
+label{font-weight:600;font-size:14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>See how a resume lines up with a job</h1>
+  <p>Upload a PDF resume, paste a job description, and get matched and missing skills with a score you can trace. Gender, age, religion, nationality and contact details are never used.</p>
+</header>
+<main>
+  <div class="grid">
+    <section>
+      <h2>Resume</h2>
+      <p class="hint">Text-based PDF, up to 5 MB.</p>
+      <input type="file" id="resume" accept="application/pdf">
+      <div class="err" id="err1"></div>
+    </section>
+    <section>
+      <h2>Job description</h2>
+      <textarea id="jd" placeholder="Paste the job description here, or upload a .txt / .pdf file below."></textarea>
+      <div class="row"><input type="file" id="jdfile" accept=".txt,.pdf,application/pdf,text/plain"></div>
+    </section>
+  </div>
+  <div class="row" style="margin:0"><button id="analyze">Extract resume details</button><span class="err" id="err2"></span></div>
+
+  <section id="review" hidden>
+    <h2>Review extracted details</h2>
+    <p class="hint">Fix anything the parser got wrong. Your changes are used for the score.</p>
+    <label>Skills</label>
+    <div class="chips" id="skills"></div>
+    <div class="row" style="margin-top:0"><input type="text" id="newskill" placeholder="Add a skill and press Enter" style="max-width:300px"></div>
+    <div class="grid" style="margin-top:16px">
+      <div><label>Education</label><div class="chips" id="edu"></div>
+        <select id="eduadd" style="padding:8px;border:1px solid var(--line);border-radius:6px"><option value="">Add level…</option><option>Diploma</option><option>Bachelor's</option><option>Master's</option><option>PhD / Doctorate</option></select></div>
+      <div><label for="years">Years of experience</label><input type="number" id="years" min="0" max="50" step="0.5"></div>
+    </div>
+    <div class="row"><button id="match">Match against job description</button></div>
+  </section>
+
+  <section id="result" hidden aria-live="polite">
+    <h2>Match result</h2>
+    <div class="score"><div class="ring" id="ring"><span id="scoreNum"></span></div><div id="summary" style="flex:1;min-width:240px"></div></div>
+    <h2 style="margin-top:22px">How the score is built</h2><div id="breakdown"></div>
+    <h2 style="margin-top:22px">Matching skills</h2><div class="chips" id="m-ok"></div>
+    <h2>Missing required skills</h2><div class="chips" id="m-req"></div>
+    <h2>Missing preferred skills</h2><div class="chips" id="m-pref"></div>
+    <h2>Other skills on the resume</h2><div class="chips" id="m-extra"></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+async function api(url, opts){
+  if(location.protocol==="file:") return {error:"Open the app at http://127.0.0.1:5001 after running `python app.py`. Opening index.html directly can't reach the server."};
+  let r; try{ r = await fetch(url, opts); }catch(e){ return {error:"Cannot reach the server. Is `python app.py` still running?"}; }
+  const t = await r.text(); try{ return JSON.parse(t); }catch(e){ return {error:`Server returned an unexpected response (HTTP ${r.status}). Check the terminal for details.`}; }
+}
+const state = {text:"", skills:[], education:[], years:0};
+
+function chips(el, list, onRemove, cls=""){
+  el.innerHTML = "";
+  if(!list.length){ el.innerHTML = '<span class="hint" style="margin:0">None</span>'; return; }
+  list.forEach((s,i)=>{
+    const c = document.createElement("span"); c.className = "chip "+cls; c.textContent = s;
+    if(onRemove){ const b = document.createElement("button"); b.textContent="×"; b.setAttribute("aria-label","Remove "+s); b.onclick=()=>onRemove(i); c.appendChild(b); }
+    el.appendChild(c);
+  });
+}
+function drawReview(){
+  chips($("skills"), state.skills, i=>{state.skills.splice(i,1); drawReview();});
+  chips($("edu"), state.education, i=>{state.education.splice(i,1); drawReview();});
+  $("years").value = state.years;
+}
+$("newskill").addEventListener("keydown", e=>{
+  if(e.key==="Enter"){ const v=e.target.value.trim(); if(v && !state.skills.some(s=>s.toLowerCase()===v.toLowerCase())) state.skills.push(v); e.target.value=""; drawReview(); }
+});
+$("eduadd").onchange = e=>{ if(e.target.value && !state.education.includes(e.target.value)) state.education.push(e.target.value); e.target.value=""; drawReview(); };
+$("years").oninput = e=>{ state.years = parseFloat(e.target.value)||0; };
+
+$("jdfile").onchange = async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  const fd = new FormData(); fd.append("file", f);
+  const d = await api("/api/jd-file",{method:"POST",body:fd});
+  if(d.error) $("err2").textContent = d.error; else $("jd").value = d.text;
+};
+
+$("analyze").onclick = async ()=>{
+  $("err1").textContent = $("err2").textContent = "";
+  const f = $("resume").files[0];
+  if(!f){ $("err1").textContent = "Choose a PDF resume first."; return; }
+  const fd = new FormData(); fd.append("file", f);
+  $("analyze").disabled = true; $("analyze").textContent = "Reading…";
+  try{
+    const d = await api("/api/parse-resume",{method:"POST",body:fd});
+    if(d.error){ $("err1").textContent = d.error; return; }
+    Object.assign(state,{text:d.text, skills:d.skills, education:d.education, years:d.years});
+    drawReview(); $("review").hidden = false; $("review").scrollIntoView({behavior:"smooth"});
+  } finally { $("analyze").disabled=false; $("analyze").textContent="Extract resume details"; }
+};
+
+$("match").onclick = async ()=>{
+  $("err2").textContent = "";
+  const d = await api("/api/match",{method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({jd:$("jd").value, resume_text:state.text, skills:state.skills, education:state.education, years:state.years})});
+  if(d.error){ $("err2").textContent = d.error; $("jd").focus(); return; }
+  const col = d.score>=70?"var(--ok)":d.score>=40?"var(--teal)":"var(--warn)";
+  $("ring").style.background = `conic-gradient(${col} ${d.score*3.6}deg,#e8ecf2 0)`;
+  $("scoreNum").textContent = d.score+"%";
+  const nreq = d.missing_required.length;
+  $("summary").textContent = nreq ? `${nreq} required skill${nreq>1?"s are":" is"} missing. Building ${nreq>1?"these":"this"} would raise the score the most.` : "All required skills are covered.";
+  $("breakdown").innerHTML = d.breakdown.map(b=>`<div class="bd"><b><span>${b.name} <small>(${b.weight}% of score)</small></span><span>${b.score}%</span></b><div class="bar"><i style="width:${b.score}%"></i></div><small>${b.note}</small></div>`).join("");
+  chips($("m-ok"), d.matched, null, "ok"); chips($("m-req"), d.missing_required, null, "bad");
+  chips($("m-pref"), d.missing_preferred, null, "bad"); chips($("m-extra"), d.extra, null, "extra");
+  $("result").hidden = false; $("result").scrollIntoView({behavior:"smooth"});
+};
+</script>
+</body>
+</html>
